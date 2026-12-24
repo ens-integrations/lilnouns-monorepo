@@ -111,7 +111,11 @@ function App() {
       )}
 
       <BrowserRouter>
-        <AvatarProvider provider={chainId === 1 ? (library as any) : undefined} batchLookups={true}>
+        {/* No batching: one ENS name that reverts or needs CCIP Read would fail the whole multicall */}
+        <AvatarProvider
+          provider={chainId === 1 ? (library as any) : undefined}
+          batchLookups={false}
+        >
           <NavBar />
 
           {isPreLaunch ? (
