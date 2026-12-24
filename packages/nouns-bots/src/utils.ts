@@ -1,3 +1,4 @@
+import { ensNormalize } from '@ethersproject/hash';
 import { ethers } from 'ethers';
 import sharp from 'sharp';
 import { isError, tryF } from 'ts-try';
@@ -36,11 +37,15 @@ export async function resolveEnsOrFormatAddress(address: string) {
     ensUniversalResolverAbi,
     ethers.getDefaultProvider(),
   );
-  const result = await tryF(() =>
-    universalResolver.reverse(address, ethCoinType, { ccipReadEnabled: true }),
-  );
   // The call reverts if the name does not resolve back to the address
-  return isError(result) || !result.primary ? shortAddress(address) : result.primary;
+  const name = await tryF(async () => {
+    const { primary } = await universalResolver.reverse(address, ethCoinType, {
+      ccipReadEnabled: true,
+    });
+    // It does not reject unnormalized names, which can imitate another name
+    return ensNormalize(primary) === primary ? primary : null;
+  });
+  return isError(name) || !name ? shortAddress(address) : name;
 }
 
 /**

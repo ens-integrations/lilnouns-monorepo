@@ -1,4 +1,4 @@
-import { isValidName } from '@ethersproject/hash';
+import { ensNormalize, isValidName } from '@ethersproject/hash';
 import { BaseProvider, Resolver } from '@ethersproject/providers';
 import { utils } from 'ethers';
 
@@ -49,7 +49,9 @@ BaseProvider.prototype.lookupAddress = async function (this: BaseProvider, addre
       data: universalResolverAbi.encodeFunctionData('reverse', [address, ETH_COIN_TYPE]),
       ccipReadEnabled: true,
     });
-    return universalResolverAbi.decodeFunctionResult('reverse', result).primary || null;
+    const name = universalResolverAbi.decodeFunctionResult('reverse', result).primary;
+    // The Universal Resolver does not reject unnormalized names, which can imitate another name
+    return isValidName(name) && ensNormalize(name) === name ? name : null;
   } catch (error: any) {
     // Reverts if the name does not resolve back to the address
     if (error.code === utils.Logger.errors.CALL_EXCEPTION) return null;
