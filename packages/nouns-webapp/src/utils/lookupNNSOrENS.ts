@@ -1,8 +1,10 @@
 import { Web3Provider } from '@ethersproject/providers';
 import { BigNumber as EthersBN, utils } from 'ethers';
 
+const NNS_SUFFIX = '.⌐◨-◨';
+
 /**
- * Look up either NNS or ENS (using NNS contract to resovle NNS with ENS fallback)
+ * Look up either NNS or ENS (using NNS contract to resolve NNS with ENS fallback)
  * @param library provider
  * @param address  Address to resolve
  * @returns  NNS or ENS or null (if neither resolve)
@@ -21,7 +23,15 @@ export async function lookupNNSOrENS(
     const offset = EthersBN.from(utils.hexDataSlice(res, 0, 32)).toNumber();
     const length = EthersBN.from(utils.hexDataSlice(res, offset, offset + 32)).toNumber();
     const data = utils.hexDataSlice(res, offset + 32, offset + 32 + length);
-    return utils.toUtf8String(data) || null;
+    const name = utils.toUtf8String(data);
+    // The contract's own ENS fallback reads the ENSv1 registry, so only use it for NNS names
+    if (name.endsWith(NNS_SUFFIX)) return name;
+  } catch (e) {
+    // No NNS name, try ENS
+  }
+
+  try {
+    return await library.lookupAddress(address);
   } catch (e) {
     return null;
   }

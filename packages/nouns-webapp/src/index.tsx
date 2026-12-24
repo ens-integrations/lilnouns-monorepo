@@ -31,6 +31,7 @@ import { ErrorModalProvider } from './hooks/useApiError';
 import { AuthProvider } from './hooks/useAuth';
 import './index.css';
 import reportWebVitals from './reportWebVitals';
+import './utils/ensUniversalResolver';
 import account from './state/slices/account';
 import application from './state/slices/application';
 import auction, { setActiveAuction, setConfig, setNouns } from './state/slices/auction';

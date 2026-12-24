@@ -1,9 +1,17 @@
+import { ensNormalize } from '@ethersproject/hash';
 import { ethers } from 'ethers';
 import sharp from 'sharp';
 import { isError, tryF } from 'ts-try';
 import { nounsTokenContract } from './clients';
 import { Bid, Proposal, TokenMetadata, Vote, VoteDirection } from './types';
 import { extractProposalTitle } from './utils/proposals';
+
+// ENS Universal Resolver, the entry point for ENSv1 and ENSv2 names. ethers v5 does not use it.
+const ensUniversalResolverAddress = '0xeEeEEEeE14D718C2B47D9923Deab1335E144EeEe';
+const ensUniversalResolverAbi = [
+  'function reverse(bytes lookupAddress, uint256 coinType) view returns (string primary, address resolver, address reverseResolver)',
+];
+const ethCoinType = 60;
 
 const shortAddress = (address: string) =>
   `${address.substr(0, 4)}...${address.substr(address.length - 4)}`;
@@ -24,7 +32,20 @@ const voteDirectionToText = (direction: VoteDirection) => {
  * @returns The resolved ENS lookup domain or a formatted address
  */
 export async function resolveEnsOrFormatAddress(address: string) {
-  return (await ethers.getDefaultProvider().lookupAddress(address)) || shortAddress(address);
+  const universalResolver = new ethers.Contract(
+    ensUniversalResolverAddress,
+    ensUniversalResolverAbi,
+    ethers.getDefaultProvider(),
+  );
+  // The call reverts if the name does not resolve back to the address
+  const name = await tryF(async () => {
+    const { primary } = await universalResolver.reverse(address, ethCoinType, {
+      ccipReadEnabled: true,
+    });
+    // It does not reject unnormalized names, which can imitate another name
+    return ensNormalize(primary) === primary ? primary : null;
+  });
+  return isError(name) || !name ? shortAddress(address) : name;
 }
 
 /**
